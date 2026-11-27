@@ -1,0 +1,2 @@
+aio-pika==9.5.8
+pydantic==2.13.5

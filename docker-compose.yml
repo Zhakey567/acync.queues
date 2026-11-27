@@ -1,0 +1,45 @@
+x-depends: &depends
+  rabbitmq:
+    condition: service_healthy
+
+x-amqp: &amqp "amqp://jobs:jobs-demo@rabbitmq:5672/%2F?reconnect_interval=2&fail_fast=0"
+
+services:
+  rabbitmq:
+    image: rabbitmq:4-management
+    hostname: rabbitmq
+    environment:
+      RABBITMQ_DEFAULT_USER: jobs
+      RABBITMQ_DEFAULT_PASS: jobs-demo
+    ports:
+      - "127.0.0.1:15672:15672"
+    volumes:
+      - rabbitmq-data:/var/lib/rabbitmq
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "check_port_connectivity"]
+      interval: 5s
+      timeout: 10s
+      retries: 20
+      start_period: 20s
+
+  api:
+    depends_on: *depends
+    build:
+      context: .
+      target: api
+    environment:
+      AMQP_URL: *amqp
+    ports:
+      - "127.0.0.1:8000:8000"
+
+  worker:
+    depends_on: *depends
+    build:
+      context: .
+      target: worker
+    environment:
+      AMQP_URL: *amqp
+      DEMO_ACK_DELAY: "${DEMO_ACK_DELAY:-0}"
+
+volumes:
+  rabbitmq-data:
